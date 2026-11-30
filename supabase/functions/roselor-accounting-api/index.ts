@@ -996,7 +996,7 @@ Deno.serve(async (req: Request) => {
     if(action==="create_invoice_for_shipment") {
       const shipmentId=typeof body.shipment_id==="string"?body.shipment_id.trim():"";
       const amount=Number(body.amount_rial);
-      if(!shipmentId || !Number.isSafeInteger(amount) || amount<=0) return send({ok:false,error:"invalid_invoice_input"},400);
+      if(!shipmentId || !Number.isSafeInteger(amount) || amount<0) return send({ok:false,error:"invalid_invoice_input"},400);
       const shipments=await get("shipments?select=id,customer_id,greenhouse,quantity_bundles,shipped_at,status&id=eq."+encodeURIComponent(shipmentId)+"&limit=1");
       const shipment=Array.isArray(shipments)?shipments[0]:null;
       if(!shipment || shipment.status==="cancelled") return send({ok:false,error:"shipment_not_found_or_cancelled"},404);
