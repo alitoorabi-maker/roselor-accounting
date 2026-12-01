@@ -1,4 +1,4 @@
-name: Build Roselor Management APK
+name: Build and Publish Roselor Management APK
 
 on:
   workflow_dispatch:
@@ -7,12 +7,11 @@ on:
       - feature/management-accounting-fcm
     paths:
       - 'android/**'
-      - 'index.html'
-      - 'supabase/functions/roselor-accounting-api/**'
+      - 'management-update.json'
       - '.github/workflows/build-management-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -44,14 +43,26 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease
-      - name: Verify APK version and signature
+      - name: Verify APK package, version and signature
         run: |
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='18' versionName='1.0.18'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='ir.roselor.accounting'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='19' versionName='1.0.19'"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: roselor-management-v18-signed-apk
+          name: roselor-management-v1.0.19-signed-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+      - name: Publish permanent management release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: management-v1.0.19
+          name: Roselor Management 1.0.19
+          body: |
+            نسخه مدیریت رز لر با قابلیت بررسی نسخه جدید و دریافت به‌روزرسانی.
+            این نسخه با کلید Release دائمی مدیریت امضا می‌شود.
+          files: android/app/build/outputs/apk/release/app-release.apk
+          overwrite_files: true
+          make_latest: true
