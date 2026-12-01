@@ -7,6 +7,9 @@ import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.Manifest;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -16,6 +19,8 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -104,7 +109,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://alitoorabi-maker.github.io/roselor-accounting/?v=21");
+            webView.loadUrl("https://alitoorabi-maker.github.io/roselor-accounting/?v=22");
         } else {
             webView.restoreState(savedInstanceState);
         }
@@ -178,22 +183,142 @@ public class MainActivity extends Activity {
     ) {
         if (isFinishing() || updateDialogShowing) return;
         updateDialogShowing = true;
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-            .setTitle("به‌روزرسانی رز لر · نسخه " + versionName)
-            .setMessage("نسخه جدید برنامه مدیریت آماده است.\n\n" + releaseNotes)
-            .setPositiveButton("مشاهده و دریافت نسخه", (dialog, which) -> openReleasePage(downloadUrl));
+
+        final int deepGreen = Color.rgb(7, 43, 34);
+        final int cardGreen = Color.rgb(12, 58, 45);
+        final int gold = Color.rgb(211, 177, 91);
+        final int ivory = Color.rgb(247, 243, 230);
+        final int muted = Color.rgb(195, 205, 194);
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(22), dp(24), dp(22), dp(20));
+        card.setBackground(roundedBackground(deepGreen, 24, gold, 1));
+        card.setElevation(dp(8));
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(ir.roselor.accounting.R.mipmap.ic_launcher);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(68), dp(68));
+        logoParams.gravity = Gravity.CENTER_HORIZONTAL;
+        logoParams.bottomMargin = dp(12);
+        card.addView(logo, logoParams);
+
+        TextView brand = makeUpdateText("ROSE LOR", 13, gold, Typeface.BOLD, Gravity.CENTER);
+        brand.setLetterSpacing(0.12f);
+        card.addView(brand, matchWrap());
+
+        TextView title = makeUpdateText("نسخه جدید آماده است", 21, ivory, Typeface.BOLD, Gravity.CENTER);
+        LinearLayout.LayoutParams titleParams = matchWrap();
+        titleParams.topMargin = dp(8);
+        card.addView(title, titleParams);
+
+        TextView subtitle = makeUpdateText("به‌روزرسانی برنامه مدیریت رز لر", 13, muted, Typeface.NORMAL, Gravity.CENTER);
+        LinearLayout.LayoutParams subtitleParams = matchWrap();
+        subtitleParams.topMargin = dp(6);
+        card.addView(subtitle, subtitleParams);
+
+        TextView version = makeUpdateText("نسخه  " + versionName, 14, deepGreen, Typeface.BOLD, Gravity.CENTER);
+        version.setPadding(dp(18), dp(8), dp(18), dp(8));
+        version.setBackground(roundedBackground(gold, 30, gold, 0));
+        LinearLayout.LayoutParams versionParams = new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        versionParams.gravity = Gravity.CENTER_HORIZONTAL;
+        versionParams.topMargin = dp(18);
+        versionParams.bottomMargin = dp(18);
+        card.addView(version, versionParams);
+
+        LinearLayout notesPanel = new LinearLayout(this);
+        notesPanel.setOrientation(LinearLayout.VERTICAL);
+        notesPanel.setPadding(dp(15), dp(13), dp(15), dp(13));
+        notesPanel.setBackground(roundedBackground(cardGreen, 14, 0, 0));
+
+        TextView notesTitle = makeUpdateText("تغییرات این نسخه", 13, gold, Typeface.BOLD, Gravity.RIGHT);
+        notesPanel.addView(notesTitle, matchWrap());
+
+        TextView notes = makeUpdateText(
+            (releaseNotes == null || releaseNotes.trim().isEmpty())
+                ? "بهبود عملکرد و رفع اشکالات برنامه" : releaseNotes,
+            14, ivory, Typeface.NORMAL, Gravity.RIGHT
+        );
+        notes.setLineSpacing(dp(3), 1.0f);
+        LinearLayout.LayoutParams notesParams = matchWrap();
+        notesParams.topMargin = dp(7);
+        notesPanel.addView(notes, notesParams);
+        LinearLayout.LayoutParams panelParams = matchWrap();
+        card.addView(notesPanel, panelParams);
+
+        TextView updateButton = makeUpdateText("مشاهده و دریافت به‌روزرسانی", 15, deepGreen, Typeface.BOLD, Gravity.CENTER);
+        updateButton.setPadding(dp(12), dp(14), dp(12), dp(14));
+        updateButton.setBackground(roundedBackground(gold, 14, gold, 0));
+        updateButton.setClickable(true);
+        updateButton.setFocusable(true);
+        LinearLayout.LayoutParams buttonParams = matchWrap();
+        buttonParams.topMargin = dp(20);
+        card.addView(updateButton, buttonParams);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+            .setView(card)
+            .setCancelable(!mandatory)
+            .create();
+        dialog.setOnDismissListener(ignored -> updateDialogShowing = false);
+
+        updateButton.setOnClickListener(view -> {
+            dialog.dismiss();
+            openReleasePage(downloadUrl);
+        });
 
         if (!mandatory) {
-            builder.setNegativeButton("بعداً", (dialog, which) ->
+            TextView laterButton = makeUpdateText("فعلاً نه، بعداً یادآوری کن", 13, muted, Typeface.NORMAL, Gravity.CENTER);
+            laterButton.setPadding(dp(12), dp(13), dp(12), dp(5));
+            laterButton.setClickable(true);
+            laterButton.setFocusable(true);
+            card.addView(laterButton, matchWrap());
+            laterButton.setOnClickListener(view -> {
                 getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putInt("dismissed_version_code", versionCode).apply());
-        } else {
-            builder.setCancelable(false);
+                    .putInt("dismissed_version_code", versionCode).apply();
+                dialog.dismiss();
+            });
         }
 
-        AlertDialog dialog = builder.create();
-        dialog.setOnDismissListener(ignored -> updateDialogShowing = false);
         dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            int width = getResources().getDisplayMetrics().widthPixels - dp(36);
+            dialog.getWindow().setLayout(width, android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+    }
+
+    private TextView makeUpdateText(String text, float sizeSp, int color, int style, int gravity) {
+        TextView view = new TextView(this);
+        view.setText(text);
+        view.setTextSize(sizeSp);
+        view.setTextColor(color);
+        view.setTypeface(Typeface.create("sans-serif", style));
+        view.setGravity(gravity);
+        view.setTextDirection(View.TEXT_DIRECTION_RTL);
+        view.setIncludeFontPadding(true);
+        return view;
+    }
+
+    private GradientDrawable roundedBackground(int color, int radiusDp, int strokeColor, int strokeDp) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        if (strokeDp > 0) drawable.setStroke(dp(strokeDp), strokeColor);
+        return drawable;
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private void openReleasePage(String downloadUrl) {
