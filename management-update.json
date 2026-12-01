@@ -1,0 +1,10 @@
+{
+  "app": "management",
+  "packageName": "ir.roselor.accounting",
+  "versionCode": 19,
+  "versionName": "1.0.19",
+  "minVersionCode": 18,
+  "mandatory": false,
+  "downloadUrl": "https://github.com/alitoorabi-maker/roselor-accounting/releases/download/management-v1.0.19/app-release.apk",
+  "releaseNotes": "افزودن بررسی خودکار نسخه جدید و امکان دریافت و نصب نسخه جدید از داخل برنامه."
+}
