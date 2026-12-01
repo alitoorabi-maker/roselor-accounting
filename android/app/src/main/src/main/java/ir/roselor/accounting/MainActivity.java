@@ -2,22 +2,16 @@ package ir.roselor.accounting;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.app.DownloadManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.Manifest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -41,39 +35,22 @@ public class MainActivity extends Activity {
     private WebView webView;
     private View splash;
     private String pendingNotificationSection = "";
-    private DownloadManager downloadManager;
-    private long pendingDownloadId = -1L;
     private boolean updateDialogShowing = false;
-    private boolean downloadReceiverRegistered = false;
 
     private static final int NOTIFICATION_PERMISSION_REQUEST = 4107;
     private static final String CHANNEL_ID = "roselor_general";
     private static final String UPDATE_MANIFEST_URL =
         "https://raw.githubusercontent.com/alitoorabi-maker/roselor-accounting/feature/management-accounting-fcm/management-update.json";
     private static final String PREFS = "roselor_management_update";
-    private static final String PREF_PENDING_INSTALL_URI = "pending_install_uri";
     private static final long UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-
-    private final BroadcastReceiver downloadReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context context, Intent intent) {
-            if (DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) {
-                long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
-                if (completedId == pendingDownloadId) handleDownloadCompleted(completedId);
-            }
-        }
-    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         pendingNotificationSection = getIntent() != null
             ? getIntent().getStringExtra("notification_section") : "";
-
-        downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-        pendingDownloadId = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("pending_download_id", -1L);
-        registerDownloadReceiver();
 
         FrameLayout root = new FrameLayout(this);
         webView = new WebView(this);
@@ -127,7 +104,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://alitoorabi-maker.github.io/roselor-accounting/?v=19");
+            webView.loadUrl("https://alitoorabi-maker.github.io/roselor-accounting/?v=21");
         } else {
             webView.restoreState(savedInstanceState);
         }
@@ -138,18 +115,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        installPendingApkIfAllowed(false);
         checkForUpdates(false);
-    }
-
-    private void registerDownloadReceiver() {
-        IntentFilter filter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
-        if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(downloadReceiver, filter, Context.RECEIVER_EXPORTED);
-        } else {
-            registerReceiver(downloadReceiver, filter);
-        }
-        downloadReceiverRegistered = true;
     }
 
     private void checkForUpdates(boolean force) {
@@ -215,7 +181,7 @@ public class MainActivity extends Activity {
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
             .setTitle("به‌روزرسانی رز لر · نسخه " + versionName)
             .setMessage("نسخه جدید برنامه مدیریت آماده است.\n\n" + releaseNotes)
-            .setPositiveButton("دریافت و نصب", (dialog, which) -> startApkDownload(versionName, downloadUrl));
+            .setPositiveButton("مشاهده و دریافت نسخه", (dialog, which) -> openReleasePage(downloadUrl));
 
         if (!mandatory) {
             builder.setNegativeButton("بعداً", (dialog, which) ->
@@ -230,93 +196,21 @@ public class MainActivity extends Activity {
         dialog.show();
     }
 
-    private void startApkDownload(String versionName, String downloadUrl) {
+    private void openReleasePage(String downloadUrl) {
         try {
-            if (downloadManager == null) throw new IllegalStateException("مدیر دانلود اندروید در دسترس نیست.");
             Uri uri = Uri.parse(downloadUrl);
-            if (!"https".equalsIgnoreCase(uri.getScheme()) || !"github.com".equalsIgnoreCase(uri.getHost())) {
-                throw new IllegalArgumentException("لینک دریافت نسخه معتبر نیست.");
+            if (!"https".equalsIgnoreCase(uri.getScheme()) ||
+                !"github.com".equalsIgnoreCase(uri.getHost()) ||
+                !uri.getPath().startsWith("/alitoorabi-maker/roselor-accounting/releases/")) {
+                throw new IllegalArgumentException("نشانی انتشار نسخه معتبر نیست.");
             }
-
-            DownloadManager.Request request = new DownloadManager.Request(uri);
-            request.setTitle("رز لر · نسخه " + versionName);
-            request.setDescription("در حال دریافت نسخه جدید برنامه مدیریت");
-            request.setMimeType("application/vnd.android.package-archive");
-            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            request.setDestinationInExternalFilesDir(
-                this, Environment.DIRECTORY_DOWNLOADS, "roselor-management-" + versionName + ".apk"
-            );
-            pendingDownloadId = downloadManager.enqueue(request);
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putLong("pending_download_id", pendingDownloadId).apply();
+            Intent browser = new Intent(Intent.ACTION_VIEW, uri);
+            startActivity(browser);
         } catch (Exception error) {
             android.widget.Toast.makeText(this,
-                "شروع دریافت نسخه جدید ناموفق بود: " + error.getMessage(),
+                "باز کردن صفحه دریافت نسخه ناموفق بود: " + error.getMessage(),
                 android.widget.Toast.LENGTH_LONG).show();
         }
-    }
-
-    private void handleDownloadCompleted(long downloadId) {
-        if (downloadManager == null) return;
-        DownloadManager.Query query = new DownloadManager.Query().setFilterById(downloadId);
-        try (android.database.Cursor cursor = downloadManager.query(query)) {
-            if (cursor == null || !cursor.moveToFirst()) {
-                showDownloadError("فایل دریافت‌شده پیدا نشد.");
-                return;
-            }
-            int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-            int status = statusIndex >= 0 ? cursor.getInt(statusIndex) : -1;
-            if (status != DownloadManager.STATUS_SUCCESSFUL) {
-                int reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
-                int reason = reasonIndex >= 0 ? cursor.getInt(reasonIndex) : -1;
-                showDownloadError("دریافت نسخه جدید کامل نشد. کد خطا: " + reason);
-                return;
-            }
-            Uri apkUri = downloadManager.getUriForDownloadedFile(downloadId);
-            if (apkUri == null) {
-                showDownloadError("نشانی فایل نصب ساخته نشد.");
-                return;
-            }
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .putString(PREF_PENDING_INSTALL_URI, apkUri.toString())
-                .remove("pending_download_id").apply();
-            installPendingApkIfAllowed(true);
-        } catch (Exception error) {
-            showDownloadError("بررسی فایل دریافتی ناموفق بود: " + error.getMessage());
-        }
-    }
-
-    private void installPendingApkIfAllowed(boolean requestPermissionIfNeeded) {
-        String savedUri = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString(PREF_PENDING_INSTALL_URI, "");
-        if (savedUri == null || savedUri.isEmpty()) return;
-
-        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-            if (!requestPermissionIfNeeded) return;
-            Intent settingsIntent = new Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:" + getPackageName())
-            );
-            startActivity(settingsIntent);
-            return;
-        }
-
-        try {
-            Intent install = new Intent(Intent.ACTION_VIEW);
-            install.setDataAndType(Uri.parse(savedUri), "application/vnd.android.package-archive");
-            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(install);
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                .remove(PREF_PENDING_INSTALL_URI).apply();
-        } catch (Exception error) {
-            showDownloadError("باز کردن نصب‌کننده اندروید ناموفق بود: " + error.getMessage());
-        }
-    }
-
-    private void showDownloadError(String message) {
-        runOnUiThread(() -> android.widget.Toast.makeText(
-            this, message, android.widget.Toast.LENGTH_LONG
-        ).show());
     }
 
     private void dispatchPendingNotificationSection() {
@@ -405,9 +299,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (downloadReceiverRegistered) {
-            try { unregisterReceiver(downloadReceiver); } catch (Exception ignored) {}
-        }
         super.onDestroy();
     }
 
