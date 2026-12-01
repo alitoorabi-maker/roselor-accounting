@@ -72,6 +72,7 @@ public class MainActivity extends Activity {
             ? getIntent().getStringExtra("notification_section") : "";
 
         downloadManager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        pendingDownloadId = getSharedPreferences(PREFS, MODE_PRIVATE).getLong("pending_download_id", -1L);
         registerDownloadReceiver();
 
         FrameLayout root = new FrameLayout(this);
@@ -131,13 +132,13 @@ public class MainActivity extends Activity {
             webView.restoreState(savedInstanceState);
         }
 
-        mainHandler.postDelayed(() -> checkForUpdates(false), 2500L);
+        mainHandler.postDelayed(() -> checkForUpdates(true), 2500L);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        installPendingApkIfAllowed();
+        installPendingApkIfAllowed(false);
         checkForUpdates(false);
     }
 
@@ -279,18 +280,19 @@ public class MainActivity extends Activity {
             getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                 .putString(PREF_PENDING_INSTALL_URI, apkUri.toString())
                 .remove("pending_download_id").apply();
-            installPendingApkIfAllowed();
+            installPendingApkIfAllowed(true);
         } catch (Exception error) {
             showDownloadError("بررسی فایل دریافتی ناموفق بود: " + error.getMessage());
         }
     }
 
-    private void installPendingApkIfAllowed() {
+    private void installPendingApkIfAllowed(boolean requestPermissionIfNeeded) {
         String savedUri = getSharedPreferences(PREFS, MODE_PRIVATE)
             .getString(PREF_PENDING_INSTALL_URI, "");
         if (savedUri == null || savedUri.isEmpty()) return;
 
         if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            if (!requestPermissionIfNeeded) return;
             Intent settingsIntent = new Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:" + getPackageName())
