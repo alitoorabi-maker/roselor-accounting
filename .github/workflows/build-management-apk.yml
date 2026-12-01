@@ -48,18 +48,18 @@ jobs:
           APK="android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='ir.roselor.accounting'"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='20' versionName='1.0.20'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='21' versionName='1.0.21'"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: roselor-management-v1.0.20-signed-apk
+          name: roselor-management-v1.0.21-signed-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
       - name: Publish permanent management release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: management-v1.0.20
-          name: Roselor Management 1.0.20
+          tag_name: management-v1.0.21
+          name: Roselor Management 1.0.21
           body: |
             نسخه مدیریت رز لر با قابلیت بررسی نسخه جدید و دریافت به‌روزرسانی.
             این نسخه با کلید Release دائمی مدیریت امضا می‌شود.
