@@ -67,8 +67,8 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setVisibility(View.GONE);
         web.getSettings().setJavaScriptEnabled(true);
-        web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_NO_CACHE);
-        web.clearCache(true);
+        // Reuse the WebView HTTP cache so repeat launches do not redownload the portal assets.
+        web.getSettings().setCacheMode(android.webkit.WebSettings.LOAD_DEFAULT);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setDatabaseEnabled(true);
         web.getSettings().setSafeBrowsingEnabled(true);
