@@ -365,7 +365,7 @@ if(view==="invoices"){
 }else if(view==="payments"){
  rows=data.payments||[];
  const controls='<div class="card" style="margin-bottom:12px"><strong>جمع واریزی در بازه زمانی</strong><div class="grid" style="margin-top:10px"><div class="field"><label for="paymentFromDate">از تاریخ</label><input id="paymentFromDate" type="text" readonly placeholder="انتخاب تاریخ شمسی" class="cmd"></div><div class="field"><label for="paymentToDate">تا تاریخ</label><input id="paymentToDate" type="text" readonly placeholder="انتخاب تاریخ شمسی" class="cmd"></div></div><div id="paymentRangeSummary" class="value" style="margin-top:12px">برای مشاهده جمع واریزی، بازه را انتخاب کنید.</div><div id="paymentRangeCount" class="sub"></div><button id="clearPaymentRange" class="btn ghost" type="button" style="margin-top:10px">پاک‌کردن بازه</button></div>';
- const paymentRows=rows.map(x=>record("پرداخت",'<div>تاریخ: '+date(x.payment_date)+'</div><div class="value">'+fmt(x.amount_rial)+' ریال</div><div>توضیحات: '+esc(x.notes||"پرداخت ثبت‌شده")+'</div>')).join("");
+ const paymentCard=x=>record("پرداخت",'<div>تاریخ: '+date(x.payment_date)+'</div><div class="value">'+fmt(x.amount_rial)+' ریال</div><div>توضیحات: '+esc(x.notes||"پرداخت ثبت‌شده")+'</div>'+(x.balance_after_payment_rial===null||x.balance_after_payment_rial===undefined?'':'<div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line);color:var(--cream);font-weight:700">مانده کل حساب شما پس از این واریزی: <span style="color:var(--gold)">'+fmt(x.balance_after_payment_rial)+' ریال</span></div>'));const paymentRows=rows.map(paymentCard).join("");
  items=controls+'<div id="paymentRows">'+paymentRows+'</div>';
 }else if(view==="shipments"){
  const invoicedShipmentIds=new Set((data.invoices||[]).map(x=>String(x.shipment_id)));
@@ -391,7 +391,7 @@ if(view==="payments"){
   const a=from.dataset.iso||"",b=to.dataset.iso||"";
   if(a&&b&&a>b){summary.textContent="تاریخ شروع نباید بعد از تاریخ پایان باشد.";count.textContent="";return;}
   const selected=rows.filter(x=>{const d=String(x.payment_date||"").slice(0,10);return d&&(!a||d>=a)&&(!b||d<=b);});
-  if(!a&&!b){summary.textContent="برای مشاهده جمع واریزی، بازه را انتخاب کنید.";count.textContent="";$("paymentRows").innerHTML=rows.map(x=>record("پرداخت",'<div>تاریخ: '+date(x.payment_date)+'</div><div class="value">'+fmt(x.amount_rial)+' ریال</div><div>توضیحات: '+esc(x.notes||"پرداخت ثبت‌شده")+'</div>')).join("");return;}
+  if(!a&&!b){summary.textContent="برای مشاهده جمع واریزی، بازه را انتخاب کنید.";count.textContent="";$("paymentRows").innerHTML=rows.map(paymentCard).join("");return;}
   const total=selected.reduce((sum,x)=>sum+Number(x.amount_rial||0),0);
   summary.textContent="جمع واریزی: "+fmt(total)+" ریال";
   count.textContent=fmt(selected.length)+" پرداخت در بازه انتخابی";
