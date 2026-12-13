@@ -523,6 +523,7 @@ body{background:radial-gradient(ellipse at 50% 25%,#073d29 0%,#03271b 48%,#00160
 <div class="panel">
  <div class="head"><h3 class="title">گزارش هر شریک</h3><button class="btn ghost" id="refreshPartyLedger" type="button">به‌روزرسانی</button></div>
  <div class="field"><label>انتخاب شریک برای مشاهده گردش</label><select id="partnerReportSelect"><option value="">انتخاب شریک</option></select></div>
+ <div id="partnerOptionsDiagnostic" class="status info" role="status" style="margin-top:8px">در انتظار دریافت فهرست شرکا از پایگاه داده…</div>
  <div id="partnerReportSummary" class="muted">برای مشاهده جمع کل و ریز برداشت‌ها، یک شریک انتخاب کن.</div>
  <div id="partyLedgerEntries"></div>
 </div>
@@ -1140,12 +1141,36 @@ function renderBankReconciliation(){
 }
 
 async function loadPartyOptions(){
- const d=await cashApi("party_form_options");
- if(!d?.ok)throw Error("دریافت اطلاعات شرکا و هزینه‌ها ناموفق بود.");
- const parties=d.parties||[];
- E("partyNameOptions").innerHTML=parties.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.party_type==="partner"?"شریک":"شخص")+'</option>').join("");E("partyExpenseCustomer").innerHTML='<option value="">انتخاب مشتری</option>'+(d.customers||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");
- window.partyExpenseCategories=d.categories||[];renderPartyExpenseCategories();
- const partnerRows=parties.filter(x=>x.party_type==="partner");const oldWithdrawal=E("partnerWithdrawalName").value,oldReport=E("partnerReportSelect").value;E("partnerWithdrawalName").innerHTML='<option value="">انتخاب شریک</option>'+partnerRows.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("");E("partnerReportSelect").innerHTML='<option value="">انتخاب شریک</option>'+partnerRows.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");if(partnerRows.some(x=>x.name===oldWithdrawal))E("partnerWithdrawalName").value=oldWithdrawal;if(partnerRows.some(x=>x.id===oldReport))E("partnerReportSelect").value=oldReport;window.roselorPartyTypes=Object.fromEntries(parties.map(x=>[x.name,x.party_type]));
+ const diag=E("partnerOptionsDiagnostic");
+ if(diag){diag.className="status info";diag.textContent="در حال دریافت فهرست شرکا از Supabase…";}
+ try{
+  const d=await cashApi("party_form_options");
+  if(!d?.ok)throw Error(d?.detail||d?.error||"پاسخ سرویس معتبر نیست");
+  const parties=Array.isArray(d.parties)?d.parties:[];
+  const customers=Array.isArray(d.customers)?d.customers:[];
+  const partnerRows=parties.filter(x=>String(x.party_type||"").trim().toLowerCase()==="partner");
+  const makeOptions=(rows,valueFn,labelFn)=>rows.map(x=>'<option value="'+esc(valueFn(x))+'">'+esc(labelFn(x))+'</option>').join("");
+  E("partyNameOptions").innerHTML=makeOptions(parties,x=>x.name,x=>String(x.party_type||"")==="partner"?"شریک":"شخص");
+  E("partyExpenseCustomer").innerHTML='<option value="">انتخاب مشتری</option>'+makeOptions(customers,x=>x.id,x=>x.name);
+  window.partyExpenseCategories=Array.isArray(d.categories)?d.categories:[];
+  renderPartyExpenseCategories();
+  const oldWithdrawal=E("partnerWithdrawalName").value,oldReport=E("partnerReportSelect").value;
+  E("partnerWithdrawalName").innerHTML='<option value="">انتخاب شریک</option>'+makeOptions(partnerRows,x=>x.name,x=>x.name);
+  E("partnerReportSelect").innerHTML='<option value="">انتخاب شریک</option>'+makeOptions(partnerRows,x=>x.id,x=>x.name);
+  if(partnerRows.some(x=>x.name===oldWithdrawal))E("partnerWithdrawalName").value=oldWithdrawal;
+  if(partnerRows.some(x=>x.id===oldReport))E("partnerReportSelect").value=oldReport;
+  window.roselorPartyTypes=Object.fromEntries(parties.map(x=>[x.name,x.party_type]));
+  if(diag){
+   diag.className=partnerRows.length?"status success":"status error";
+   diag.textContent=partnerRows.length
+    ?"فهرست شرکا با موفقیت از Supabase دریافت شد: "+partnerRows.length+" شریک. گزینه ثبت برداشت و گزارش آماده است."
+    :"پاسخ Supabase دریافت شد، اما هیچ رکوردی با نوع «شریک» برنگشت. تعداد کل اشخاص: "+parties.length+".";
+  }
+  return {partyCount:partnerRows.length,customerCount:customers.length};
+ }catch(err){
+  if(diag){diag.className="status error";diag.textContent="خطا در دریافت فهرست شرکا: "+String(err?.message||err);}
+  throw err;
+ }
 }
 function renderPartyExpenseCategories(){const sel=E("partyExpenseCategory"),q=(E("partyExpenseCategorySearch")?.value||"").trim().toLocaleLowerCase("fa"),old=sel.value,xs=(window.partyExpenseCategories||[]).filter(x=>!q||String(x.name||"").toLocaleLowerCase("fa").includes(q));sel.innerHTML=xs.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")||'<option value="">سرفصل مطابق جست‌وجو نیست</option>';if(xs.some(x=>x.id===old))sel.value=old}E("partyExpenseCategorySearch").addEventListener("input",renderPartyExpenseCategories);function setPartyDateDefaults(dateId,timeId){const now=new Date(),parts=new Intl.DateTimeFormat("en-u-ca-persian",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now),get=t=>parts.find(x=>x.type===t)?.value||"",date=get("year")+"/"+get("month").padStart(2,"0")+"/"+get("day").padStart(2,"0"),time=new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Tehran",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(now);if(E(dateId)&&!E(dateId).value)E(dateId).value=date;if(E(timeId)&&!E(timeId).value)E(timeId).value=time}function partyEventAt(dateId,timeId){const greg=jalaliInputToGregorian(E(dateId).value),time=asciiDigits(E(timeId).value||"").trim();if(!greg)throw Error("تاریخ شمسی معتبر انتخاب کن.");if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))throw Error("ساعت معتبر را انتخاب کن.");return new Date(greg+"T"+time+":00+03:30").toISOString()}
 async function loadPartyLedger(){
