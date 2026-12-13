@@ -1144,7 +1144,7 @@ E("savePartyExpense").onclick=async()=>{
   if(!r.verified)throw Error("ثبت هزینه در بازخوانی تأیید نشد.");
   say("partyExpenseMsg","هزینه و بدهی به پرداخت‌کننده ثبت و از گزارش هزینه‌ها تأیید شد.","ok");
   E("partyExpenseAmount").value="";E("partyExpenseDescription").value="";
-  await loadPartyLedger();await refreshAll();
+  await loadPartyOptions();await loadPartyLedger();await refreshAll();
  }catch(e){say("partyExpenseMsg","ثبت انجام نشد: "+e.message,"err")}finally{b.disabled=false}
 };
 E("savePartnerWithdrawal").onclick=async()=>{
