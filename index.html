@@ -1178,7 +1178,7 @@ async function loadPartyLedger(){
  const totals=(d.totals||[]).filter(x=>x.party_type==="partner"),entries=(d.entries||[]).filter(x=>x.party_type==="partner");
  const selected=E("partnerReportSelect").value,totalMap=new Map(totals.map(x=>[x.party_id,x]));
  const reportSelect=E("partnerReportSelect");
- if(reportSelect){const keep=reportSelect.value;[...reportSelect.options].forEach(o=>{if(o.value){const t=totalMap.get(o.value);o.textContent=o.textContent.split(" · برداشت کل ")[0]+" · برداشت کل "+fmt(t?.partner_withdrawal_rial||0)+" ریال";}});if(keep)reportSelect.value=keep;}
+ if(reportSelect){const keep=reportSelect.value;[...reportSelect.options].forEach(o=>{if(o.value)o.textContent=o.textContent.split(" · برداشت کل ")[0].trim();});if(keep)reportSelect.value=keep;}
  const t=totalMap.get(selected);
  E("partnerReportSummary").innerHTML=selected?'<div class="card" style="padding:14px;border:1px solid #c9a64b;border-radius:12px"><strong>'+esc(reportSelect.selectedOptions[0]?.textContent.split(" · برداشت کل ")[0]||"شریک")+'</strong><div class="grid"><div>جمع کل برداشت‌ها<br><b>'+fmt(t?.partner_withdrawal_rial||0)+'</b> ریال</div><div>انتساب به ازنا<br><b>'+fmt(t?.withdrawal_for_azna_rial||0)+'</b> ریال</div><div>انتساب به خرم‌آباد<br><b>'+fmt(t?.withdrawal_for_khorramabad_rial||0)+'</b> ریال</div></div></div>':'برای مشاهده جمع کل و ریز برداشت‌ها، یک شریک انتخاب کن.';
  const chosen=entries.filter(x=>x.party_id===selected&&x.movement_type==="partner_withdrawal");
