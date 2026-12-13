@@ -1117,8 +1117,49 @@ function renderBankReconciliation(){
   E("bankReconList").innerHTML=cards;
   E("bankReconSummary").className="status info hidden";E("bankReconSummary").textContent="";
 }
-async function loadOpts(){try{opts=await cashApi("cash_form_options");E("account").innerHTML=(opts.bank_accounts||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.bank_name||x.id)+" · "+esc(x.greenhouse==="azna"?"ازنا":"خرم‌آباد")+'</option>').join("");E("destination").innerHTML='<option value="">انتخاب نشده</option>'+(opts.bank_accounts||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.bank_name||x.id)+'</option>').join("");E("customer").innerHTML='<option value="">بدون مشتری</option>'+(opts.customers||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");cats()}catch(e){say("cashMsg","خطا در دریافت گزینه‌ها: "+e.message,"err")}}function cats(){let xs=opts?.categories?.[E("direction").value]||[];E("category").innerHTML=xs.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("")||'<option value="">سرفصل موجود نیست</option>'}E("direction").onchange=cats;
+
+async function loadPartyOptions(){
+ const d=await cashApi("party_form_options");
+ if(!d?.ok)throw Error("دریافت اطلاعات شرکا و هزینه‌ها ناموفق بود.");
+ const parties=d.parties||[];
+ E("partyNameOptions").innerHTML=parties.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.party_type==="partner"?"شریک":"شخص")+'</option>').join("");
+ E("partyExpenseCategory").innerHTML=(d.categories||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")||'<option value="">سرفصل هزینه موجود نیست</option>';
+ E("partnerWithdrawalAccount").innerHTML=(d.bank_accounts||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+" · "+esc(x.greenhouse==="azna"?"ازنا":"خرم‌آباد")+'</option>').join("");
+}
+function partyEventAt(id){const v=E(id).value;return v?new Date(v).toISOString():new Date().toISOString()}
+async function loadPartyLedger(){
+ const d=await cashApi("party_ledger_report");if(!d?.ok)throw Error("گزارش گردش شرکا دریافت نشد.");
+ E("partyLedgerTotals").innerHTML=(d.totals||[]).filter(x=>x.party_type==="partner").map(x=>'<div class="card" style="margin:8px 0;padding:12px;border:1px solid #c9a64b;border-radius:12px"><strong>'+esc(x.party_name)+'</strong><div class="grid"><div>برداشت از بانک<br><b>'+fmt(x.partner_withdrawal_rial)+'</b> ریال</div><div>هزینه پرداختی از جیب<br><b>'+fmt(x.expense_paid_rial)+'</b> ریال</div></div></div>').join("")||'<div class="muted">هنوز گردش شریکی ثبت نشده است.</div>';
+ E("partyLedgerEntries").innerHTML=(d.entries||[]).slice(0,100).map(x=>'<div class="card" style="margin:8px 0;padding:10px;border:1px solid rgba(201,166,75,.35);border-radius:12px"><div><strong>'+esc(x.party_name)+'</strong> · '+esc(x.movement_type==="partner_withdrawal"?"برداشت شریک":x.movement_type==="expense_paid"?"هزینه پرداختی شخص":"تسویه")+'</div><div class="meta">'+esc(x.bank_account_name||"پرداخت از جیب")+' · '+esc(x.greenhouse==="azna"?"ازنا":"خرم‌آباد")+' · '+esc(x.category_name||"")+'</div><b>'+fmt(x.amount_rial)+' ریال</b><div class="meta">'+esc(x.description||"")+'</div></div>').join("");
+}
+async function loadOpts(){try{await loadPartyOptions();opts=await cashApi("cash_form_options");E("account").innerHTML=(opts.bank_accounts||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.bank_name||x.id)+" · "+esc(x.greenhouse==="azna"?"ازنا":"خرم‌آباد")+'</option>').join("");E("destination").innerHTML='<option value="">انتخاب نشده</option>'+(opts.bank_accounts||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name||x.bank_name||x.id)+'</option>').join("");E("customer").innerHTML='<option value="">بدون مشتری</option>'+(opts.customers||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("");cats()}catch(e){say("cashMsg","خطا در دریافت گزینه‌ها: "+e.message,"err")}}function cats(){let xs=opts?.categories?.[E("direction").value]||[];E("category").innerHTML=xs.map(x=>'<option value="'+esc(x.name)+'">'+esc(x.name)+'</option>').join("")||'<option value="">سرفصل موجود نیست</option>'}E("direction").onchange=cats;
 E("cashForm").onsubmit=async e=>{e.preventDefault();let b=E("saveCash");b.disabled=true;try{let amount=Number(E("amount").value),category=E("category").value;if(!Number.isSafeInteger(amount)||amount<=0)throw Error("مبلغ باید عدد صحیح مثبت باشد.");if(!category)throw Error("سرفصل معتبر دریافت نشده.");let r=await cashApi("record_cash_movement",{direction:E("direction").value,bank_account_id:E("account").value,category,amount_rial:amount,description:E("description").value,customer_id:E("customer").value||null,destination_account_id:E("destination").value||null,idempotency_key:crypto.randomUUID()});if(!r.verified)throw Error("نتیجه ثبت تأیید نشد.");say("cashMsg","ثبت با بازخوانی اطلاعات تأیید شد. شناسه: "+(r.result?.transaction_id||"ثبت‌شده"),"ok");window.notifyRoselorEvent?.("cash");E("cashForm").reset();await loadOpts();await refreshAll()}catch(e){say("cashMsg","ثبت تأیید نشد: "+e.message,"err")}finally{b.disabled=false}};
+
+E("savePartyExpense").onclick=async()=>{
+ const b=E("savePartyExpense");b.disabled=true;
+ try{
+  const amount=Number(E("partyExpenseAmount").value),name=E("partyExpenseName").value.trim(),category=E("partyExpenseCategory").value;
+  if(name.length<2||!Number.isSafeInteger(amount)||amount<=0||!category)throw Error("نام، سرفصل و مبلغ معتبر را وارد کن.");
+  const r=await cashApi("record_person_paid_expense",{party_name:name,party_type:E("partyExpenseType").value,greenhouse:E("partyExpenseGreenhouse").value,category_id:category,amount_rial:amount,description:E("partyExpenseDescription").value,event_at:partyEventAt("partyExpenseDate"),idempotency_key:crypto.randomUUID()});
+  if(!r.verified)throw Error("ثبت هزینه در بازخوانی تأیید نشد.");
+  say("partyExpenseMsg","هزینه و بدهی به پرداخت‌کننده ثبت و از گزارش هزینه‌ها تأیید شد.","ok");
+  E("partyExpenseAmount").value="";E("partyExpenseDescription").value="";
+  await loadPartyLedger();await refreshAll();
+ }catch(e){say("partyExpenseMsg","ثبت انجام نشد: "+e.message,"err")}finally{b.disabled=false}
+};
+E("savePartnerWithdrawal").onclick=async()=>{
+ const b=E("savePartnerWithdrawal");b.disabled=true;
+ try{
+  const amount=Number(E("partnerWithdrawalAmount").value),name=E("partnerWithdrawalName").value.trim(),account=E("partnerWithdrawalAccount").value;
+  if(name.length<2||!Number.isSafeInteger(amount)||amount<=0||!account)throw Error("نام شریک، حساب بانکی و مبلغ معتبر را وارد کن.");
+  const r=await cashApi("record_partner_withdrawal",{party_name:name,bank_account_id:account,greenhouse:E("partnerWithdrawalGreenhouse").value,amount_rial:amount,description:E("partnerWithdrawalDescription").value,event_at:partyEventAt("partnerWithdrawalDate"),idempotency_key:crypto.randomUUID()});
+  if(!r.verified)throw Error("ثبت برداشت شریک در بازخوانی تأیید نشد.");
+  say("partnerWithdrawalMsg","برداشت بانکی ثبت شد و به حساب شریک انتساب داده شد.","ok");
+  E("partnerWithdrawalAmount").value="";E("partnerWithdrawalDescription").value="";
+  await loadPartyLedger();await refreshAll();
+ }catch(e){say("partnerWithdrawalMsg","ثبت انجام نشد: "+e.message,"err")}finally{b.disabled=false}
+};
+E("refreshPartyLedger").onclick=()=>loadPartyLedger().catch(e=>say("partyLedgerTotals",e.message,"err"));
 E("navBalances").addEventListener("click",e=>{e.preventDefault();e.stopPropagation();tab("balances");loadB().catch(err=>{E("balanceList").innerHTML=empty(err.message)})});
 document.querySelectorAll("[data-cmd]").forEach(b=>b.onclick=()=>{let q=b.dataset.cmd;if(/مبهم/.test(q))tab("amb");else if(/بدون فاکتور/.test(q))tab("ship");else if(/ثبت گردش/.test(q))tab("cash");else{tab("home");refreshAll().catch(()=>{})}});const globalRefreshButton=E("globalAppRefresh");if(globalRefreshButton){let globalRefreshRunning=false;const refreshWholeApp=()=>{if(globalRefreshRunning)return;globalRefreshRunning=true;globalRefreshButton.setAttribute("aria-busy","true");globalRefreshButton.setAttribute("aria-label","در حال به‌روزرسانی کامل برنامه");globalRefreshButton.style.pointerEvents="none";const url=new URL(window.location.href);url.searchParams.set("_roselor_refresh",String(Date.now()));window.location.replace(url.toString())};globalRefreshButton.addEventListener("click",refreshWholeApp);globalRefreshButton.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();refreshWholeApp()}})};E("logout").onclick=()=>{sess=null;sessionStorage.removeItem("roselor-session");localStorage.removeItem("roselor-session");E("app").classList.add("hidden");E("login").classList.remove("hidden");E("password").value=""};try{if(!recoveryToken){let s=localStorage.getItem("roselor-session")||sessionStorage.getItem("roselor-session");if(s){sess=JSON.parse(s);enter().catch(()=>{sess=null;sessionStorage.removeItem("roselor-session");localStorage.removeItem("roselor-session");E("app").classList.add("hidden");E("login").classList.remove("hidden")})}}}catch{}
 
