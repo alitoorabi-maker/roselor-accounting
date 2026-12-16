@@ -229,8 +229,14 @@ Deno.serve(async (req: Request) => {
     if(!hasSupervisor)return reply(req,{ok:false,error:"supervisor_only"},403);
     const greenhouse=String(body.greenhouse||"");
     if(!["azna","khorramabad"].includes(greenhouse)||!accessRows.some((x:any)=>x.role==="supervisor"&&x.greenhouse===greenhouse))return reply(req,{ok:false,error:"greenhouse_access_denied"},403);
-    const rows=await get("driver_user_access?select=driver_name,greenhouse&greenhouse=eq."+encodeURIComponent(greenhouse)+"&is_active=eq.true&order=driver_name.asc&limit=1000");
-    const drivers=[...new Set((Array.isArray(rows)?rows:[]).filter((x:any)=>x.greenhouse===greenhouse).map((x:any)=>String(x.driver_name||"").trim()).filter((x:string)=>Boolean(x)))];
+    const [accessDrivers,shipmentDrivers]=await Promise.all([
+      get("driver_user_access?select=driver_name,greenhouse&greenhouse=eq."+encodeURIComponent(greenhouse)+"&is_active=eq.true&order=driver_name.asc&limit=1000"),
+      get("shipments?select=flower_truck,greenhouse&greenhouse=eq."+encodeURIComponent(greenhouse)+"&order=shipped_at.desc&limit=10000")
+    ]);
+    const drivers=[...new Set([
+      ...(Array.isArray(accessDrivers)?accessDrivers:[]).filter((x:any)=>x.greenhouse===greenhouse).map((x:any)=>String(x.driver_name||"").trim()),
+      ...(Array.isArray(shipmentDrivers)?shipmentDrivers:[]).filter((x:any)=>x.greenhouse===greenhouse).map((x:any)=>String(x.flower_truck||"").trim())
+    ].filter((x:string)=>Boolean(x)&&!["بدون راننده","خودش","نامشخص","-"].includes(x)))].sort((a:string,b:string)=>a.localeCompare(b,"fa"));
     return reply(req,{ok:true,drivers});
   }
   if(action==="supervisor_bucket_requests"){
@@ -242,14 +248,19 @@ Deno.serve(async (req: Request) => {
     if(!hasSupervisor)return reply(req,{ok:false,error:"supervisor_only"},403);
     const greenhouse=String(body.greenhouse||""),driverName=String(body.driver_name||"").trim(),count=Number(body.bucket_count),note=String(body.driver_note||"").trim().slice(0,500);
     if(!["azna","khorramabad"].includes(greenhouse)||!accessRows.some((x:any)=>x.role==="supervisor"&&x.greenhouse===greenhouse)||driverName.length<1||driverName.length>120||!Number.isSafeInteger(count)||count<1||count>10000)return reply(req,{ok:false,error:"invalid_supervisor_bucket_return"},400);
-    const known=await get("driver_user_access?select=user_id,driver_name,greenhouse,is_active&greenhouse=eq."+encodeURIComponent(greenhouse)+"&driver_name=eq."+encodeURIComponent(driverName)+"&is_active=eq.true&limit=2");
+    const [known,knownShipment]=await Promise.all([
+      get("driver_user_access?select=user_id,driver_name,greenhouse,is_active&greenhouse=eq."+encodeURIComponent(greenhouse)+"&driver_name=eq."+encodeURIComponent(driverName)+"&is_active=eq.true&limit=2"),
+      get("shipments?select=flower_truck,greenhouse&greenhouse=eq."+encodeURIComponent(greenhouse)+"&flower_truck=eq."+encodeURIComponent(driverName)+"&limit=1")
+    ]);
     const driver=Array.isArray(known)&&known.length===1?known[0]:null;
-    if(!driver||driver.greenhouse!==greenhouse||driver.driver_name!==driverName)return reply(req,{ok:false,error:"driver_not_found_for_greenhouse"},404);
+    const shipmentDriver=Array.isArray(knownShipment)&&knownShipment.some((x:any)=>x.greenhouse===greenhouse&&String(x.flower_truck||"").trim()===driverName);
+    if((!driver&&!shipmentDriver)||(driver&&(driver.greenhouse!==greenhouse||driver.driver_name!==driverName)))return reply(req,{ok:false,error:"driver_not_found_for_greenhouse"},404);
+    const driverUserId=driver?String(driver.user_id):null;
     const id=crypto.randomUUID();
-    await post("driver_bucket_return_requests",{id,driver_user_id:String(driver.user_id),supervisor_user_id:String(claims.sub),greenhouse,driver_name:driverName,bucket_count:count,status:"pending",driver_note:note||null});
+    await post("driver_bucket_return_requests",{id,driver_user_id:driverUserId,supervisor_user_id:String(claims.sub),greenhouse,driver_name:driverName,bucket_count:count,status:"pending",driver_note:note||null});
     const verify=await get("driver_bucket_return_requests?select=id,driver_user_id,supervisor_user_id,greenhouse,driver_name,bucket_count,status,driver_note,created_at&id=eq."+encodeURIComponent(id)+"&limit=1");
     const saved=Array.isArray(verify)?verify[0]:null;
-    if(!saved||String(saved.driver_user_id)!==String(driver.user_id)||String(saved.supervisor_user_id)!==String(claims.sub)||saved.greenhouse!==greenhouse||saved.driver_name!==driverName||Number(saved.bucket_count)!==count||saved.status!=="pending")return reply(req,{ok:false,error:"supervisor_bucket_request_verification_failed"},409);
+    if(!saved||String(saved.driver_user_id||"")!==String(driverUserId||"")||String(saved.supervisor_user_id)!==String(claims.sub)||saved.greenhouse!==greenhouse||saved.driver_name!==driverName||Number(saved.bucket_count)!==count||saved.status!=="pending")return reply(req,{ok:false,error:"supervisor_bucket_request_verification_failed"},409);
     let notification:any={ok:false,error:"push_not_attempted"};
     try{
       const pushResponse=await fetch(BASE+"/functions/v1/roselor-push",{method:"POST",headers:{apikey:key,authorization:"Bearer "+key,"content-type":"application/json"},body:JSON.stringify({action:"internal_send",title:"درخواست سطل برگشتی جدید",body:driverName+" · "+(greenhouse==="azna"?"گلخانه ازنا":"گلخانه خرم‌آباد")+" · "+String(count)+" سطل برای تأیید مدیر ثبت شد.",url:"./index.html"})});
