@@ -600,7 +600,7 @@ async function loadUserActivity(){
  try{
   const rows=await req("/rest/v1/user_activity_logs?select=id,actor_user_id,actor_name,actor_role,greenhouse,event_type,action,entity_type,entity_id,metadata,created_at&order=created_at.desc&limit=1000");
   if(!Array.isArray(rows))throw Error("ساختار پاسخ سوابق معتبر نیست");
-  const now=new Date(),toDate=x=>{const d=new Date(x?.created_at??"");return Number.isFinite(d.getTime())?d:null;},tehranDay=d=>{if(!(d instanceof Date)||!Number.isFinite(d.getTime()))return "";return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);},today=tehranDay(now),period=E("uaPeriod").value,role=E("uaRole").value,event=E("uaEvent").value;
+  const now=new Date(),toDate=x=>{const value=(x&&typeof x==="object"&&"created_at" in x)?x.created_at:x;const d=new Date(value??"");return Number.isFinite(d.getTime())?d:null;},tehranDay=d=>{if(!(d instanceof Date)||!Number.isFinite(d.getTime()))return "";return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);},today=tehranDay(now),period=E("uaPeriod").value,role=E("uaRole").value,event=E("uaEvent").value;
   const cutoff=period==="7d"?now.getTime()-7*86400000:period==="30d"?now.getTime()-30*86400000:null;
   const filtered=rows.filter(x=>{const d=toDate(x);return (role==="all"||x.actor_role===role)&&(event==="all"||x.event_type===event)&&(period==="all"||(period==="today"?(d!==null&&tehranDay(d)===today):(d!==null&&d.getTime()>=cutoff)));});
   const todayRows=rows.filter(x=>{const d=toDate(x);return d!==null&&tehranDay(d)===today;});
