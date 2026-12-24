@@ -600,10 +600,10 @@ async function loadUserActivity(){
  try{
   const rows=await req("/rest/v1/user_activity_logs?select=id,actor_user_id,actor_name,actor_role,greenhouse,event_type,action,entity_type,entity_id,metadata,created_at&order=created_at.desc&limit=1000");
   if(!Array.isArray(rows))throw Error("ساختار پاسخ سوابق معتبر نیست");
-  const now=new Date(),tehranDay=d=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d),today=tehranDay(now),period=E("uaPeriod").value,role=E("uaRole").value,event=E("uaEvent").value;
+  const now=new Date(),toDate=x=>{const d=new Date(x?.created_at??"");return Number.isFinite(d.getTime())?d:null;},tehranDay=d=>{if(!(d instanceof Date)||!Number.isFinite(d.getTime()))return "";return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);},today=tehranDay(now),period=E("uaPeriod").value,role=E("uaRole").value,event=E("uaEvent").value;
   const cutoff=period==="7d"?now.getTime()-7*86400000:period==="30d"?now.getTime()-30*86400000:null;
-  const filtered=rows.filter(x=>(role==="all"||x.actor_role===role)&&(event==="all"||x.event_type===event)&&(period==="all"||(period==="today"?tehranDay(new Date(x.created_at))===today:new Date(x.created_at).getTime()>=cutoff)));
-  const todayRows=rows.filter(x=>tehranDay(new Date(x.created_at))===today);
+  const filtered=rows.filter(x=>{const d=toDate(x);return (role==="all"||x.actor_role===role)&&(event==="all"||x.event_type===event)&&(period==="all"||(period==="today"?(d!==null&&tehranDay(d)===today):(d!==null&&d.getTime()>=cutoff)));});
+  const todayRows=rows.filter(x=>{const d=toDate(x);return d!==null&&tehranDay(d)===today;});
   E("uaLoginCount").textContent=todayRows.filter(x=>x.event_type==="login").length.toLocaleString("fa-IR");
   E("uaEventCount").textContent=todayRows.length.toLocaleString("fa-IR");
   E("uaUserCount").textContent=new Set(filtered.map(x=>x.actor_user_id)).size.toLocaleString("fa-IR");
@@ -613,7 +613,7 @@ async function loadUserActivity(){
    const first=events[0],card=document.createElement("article");card.className="card ua-user-card";
    const roleNames={florist:"گل‌فروش",driver:"راننده",accountant:"حسابدار",supervisor:"سرپرست",admin:"مدیریت",unknown:"نقش نامشخص"};
    const gh=first.greenhouse==="azna"?"ازنا":first.greenhouse==="khorramabad"?"خرم‌آباد":"—";
-   const fmt=x=>new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(new Date(x.created_at));
+   const fmt=x=>{const d=toDate(x);return d?new Intl.DateTimeFormat("fa-IR",{timeZone:"Asia/Tehran",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"}).format(d):"زمان ثبت نامعتبر";};
    const actionNames={login:"ورود موفق",logout:"خروج",page_view:"مشاهده صفحه",create:"ثبت اطلاعات",update:"ویرایش اطلاعات",delete:"حذف اطلاعات",action:"عملیات"};
    card.innerHTML='<div class="ua-user-main"><div><strong>'+esc(first.actor_name||"کاربر بدون نام ثبت‌شده")+'</strong><div class="small muted">'+esc(roleNames[first.actor_role]||first.actor_role)+' · '+esc(gh)+'</div><div class="small muted">آخرین فعالیت: '+esc(fmt(first.created_at))+' · '+esc(first.action)+'</div></div><span class="status info">'+events.length.toLocaleString("fa-IR")+' رویداد</span></div><details class="ua-details"><summary>مشاهده تاریخچه این کاربر ('+events.length.toLocaleString("fa-IR")+')</summary><div class="ua-timeline">'+events.map(x=>'<div><b>'+esc(fmt(x.created_at))+'</b><span>'+esc(actionNames[x.event_type]||x.event_type)+' — '+esc(x.action)+(x.entity_id?' · شناسه: '+esc(x.entity_id):'')+'</span></div>').join("")+'</div></details>';
    box.appendChild(card);
