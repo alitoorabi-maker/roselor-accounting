@@ -45,3 +45,4 @@ if("serviceWorker"in navigator&&location.protocol==="https:"){navigator.serviceW
 document.addEventListener("toggle",ev=>{const opened=ev.target;if(!(opened instanceof HTMLDetailsElement)||!opened.open)return;document.querySelectorAll("details[open]").forEach(other=>{if(other!==opened)other.open=false;});},true);
 if("scrollRestoration" in history)history.scrollRestoration="manual";window.addEventListener("pageshow",()=>{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0});window.addEventListener("DOMContentLoaded",async()=>{window.scrollTo(0,0);try{const saved=sessionStorage.getItem(SESSION_KEY);if(saved){session=JSON.parse(saved);await enter()}}catch(e){session=null;profile=null;sessionStorage.removeItem(SESSION_KEY);$("panel").classList.add("hidden");$("login").classList.remove("hidden");say("loginMsg","نشست ورود معتبر نیست؛ دوباره وارد شوید.")}});
 </script></body></html>
+<!-- Trigger Pages deployment retry 2026-12-30 -->
