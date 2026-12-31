@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         splashLayer.setBackgroundColor(0xFFFFFFFF);
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(ir.roselor.accounting.R.drawable.roselor_launcher);
+        logo.setImageResource(ir.roselor.accounting.R.drawable.roselor_brand_icon);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
 
         int logoSize = (int) (180 * getResources().getDisplayMetrics().density);
@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
         card.setElevation(dp(8));
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(ir.roselor.accounting.R.drawable.roselor_launcher);
+        logo.setImageResource(ir.roselor.accounting.R.drawable.roselor_brand_icon);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(68), dp(68));
         logoParams.gravity = Gravity.CENTER_HORIZONTAL;
