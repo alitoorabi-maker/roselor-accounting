@@ -126,28 +126,31 @@ jobs:
           python3 -m json.tool management-update.json >/dev/null
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add management-update.json
-          if git diff --cached --quiet; then
-            echo "Update manifest already matches this release."
-          else
-            git commit -m "Publish management update manifest $VERSION_NAME"
-            # Other workflows may update main while the APK is being built.
-            # Rebase the manifest commit onto the latest main and retry safely.
-            pushed=false
-            for attempt in 1 2 3; do
-              git fetch origin main
-              git rebase origin/main
-              if git push origin HEAD:main; then
-                pushed=true
-                break
-              fi
-              echo "Push attempt $attempt failed; retrying after refreshing main."
-              sleep 3
-            done
-            if [ "$pushed" != "true" ]; then
-              echo "Could not publish update manifest after 3 attempts."
-              exit 1
+          cp management-update.json /tmp/management-update.json
+          pushed=false
+          for attempt in 1 2 3; do
+            git fetch origin main
+            # Start from the latest main, then re-apply only the generated manifest.
+            git checkout origin/main -- management-update.json
+            cp /tmp/management-update.json management-update.json
+            git add management-update.json
+            if git diff --cached --quiet; then
+              echo "Update manifest already matches this release."
+              pushed=true
+              break
             fi
+            git commit -m "Publish management update manifest $VERSION_NAME"
+            if git push origin HEAD:main; then
+              pushed=true
+              break
+            fi
+            echo "Push attempt $attempt failed; refreshing main before retry."
+            git reset --hard origin/main
+            sleep 3
+          done
+          if [ "$pushed" != "true" ]; then
+            echo "Could not publish update manifest after 3 attempts."
+            exit 1
           fi
 
       - name: Upload signed APK build artifact
