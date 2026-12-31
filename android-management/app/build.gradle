@@ -3,7 +3,7 @@ plugins {
     id 'com.google.gms.google-services'
 }
 def managementVersion = new Properties()
-file('version.properties').withInputStream { managementVersion.load(it) }
+rootProject.file('version.properties').withInputStream { managementVersion.load(it) }
 
 android {
     namespace 'ir.roselor.accounting'
