@@ -24,7 +24,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          for file in index.html driver.html customer-portal.html supervisor-portal.html supervisor-panel.html roselor-index-searchable.html manifest.webmanifest service-worker.js roselor-banner.jpg; do
+          for file in index.html driver.html customer-portal.html supervisor-portal.html supervisor-panel.html roselor-index-searchable.html manifest.webmanifest service-worker.js management-update.json roselor-banner.jpg; do
             if [ -f "$file" ]; then cp -a "$file" dist/; fi
           done
           for dir in assets icons; do
