@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - fix/management-app-isolation
     paths:
       - 'android-management/**'
       - '.github/workflows/build-management-apk.yml'
