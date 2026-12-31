@@ -32,13 +32,13 @@ jobs:
           test -f dist/index.html
           test -d dist/assets
 
-      - name: Deploy to cPanel over FTP
+      - name: Deploy to cPanel over explicit FTPS
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftp
+          protocol: ftps
           port: 21
           local-dir: ./dist/
           server-dir: ./
