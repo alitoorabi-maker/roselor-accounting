@@ -14,6 +14,7 @@ jobs:
   deploy:
     name: Deploy static website
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -43,4 +44,5 @@ jobs:
           local-dir: ./dist/
           server-dir: ./
           dangerous-clean-slate: false
+          timeout: 180000
           log-level: verbose
