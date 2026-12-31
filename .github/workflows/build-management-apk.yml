@@ -35,6 +35,11 @@ jobs:
           test -n "$KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/roselor-management-release.jks"
           test -s "$RUNNER_TEMP/roselor-management-release.jks"
+      - name: Restore original Roselor launcher logo
+        run: |
+          mkdir -p android-management/app/src/main/res/drawable-nodpi
+          base64 --decode android-management/launcher-icon.base64 > android-management/app/src/main/res/drawable-nodpi/roselor_brand_icon.png
+          test -s android-management/app/src/main/res/drawable-nodpi/roselor_brand_icon.png
       - name: Build signed management APK
         working-directory: android-management
         env:
@@ -48,20 +53,20 @@ jobs:
           APK="android-management/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='ir.roselor.accounting'"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='23' versionName='1.0.23'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='24' versionName='1.0.24'"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: roselor-management-v1.0.23-signed-apk
+          name: roselor-management-v1.0.24-signed-apk
           path: android-management/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
       - name: Publish permanent management release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: management-v1.0.23
-          name: Roselor Management 1.0.23
+          tag_name: management-v1.0.24
+          name: Roselor Management 1.0.24
           body: |
-            نسخه مدیریت رز لر با اتصال به دامنه اصلی roselor.ir.
+            نسخه مدیریت رز لر با لوگوی اصلی و اتصال به دامنه اصلی roselor.ir.
             پروژه اندروید مدیریت از پروژه سرپرست مستقل شده است.
           files: android-management/app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
