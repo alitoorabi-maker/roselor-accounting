@@ -126,6 +126,7 @@ public class MainActivity extends Activity {
     private void checkForUpdates(boolean force) {
         if (updateCheckInProgress || isFinishing()) return;
         updateCheckInProgress = true;
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
 
         new Thread(() -> {
             HttpURLConnection connection = null;
