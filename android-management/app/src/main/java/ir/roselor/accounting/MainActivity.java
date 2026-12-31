@@ -47,7 +47,7 @@ public class MainActivity extends Activity {
     private static final String UPDATE_MANIFEST_URL =
         "https://roselor.ir/management-update.json";
     private static final String PREFS = "roselor_management_update";
-    private static final long UPDATE_CHECK_INTERVAL_MS = 6L * 60L * 60L * 1000L;
+    private volatile boolean updateCheckInProgress = false;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -109,7 +109,7 @@ public class MainActivity extends Activity {
         webView.setWebChromeClient(new WebChromeClient());
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://roselor.ir/?app=management&v=23");
+            webView.loadUrl("https://roselor.ir/?app=management&v=" + BuildConfig.VERSION_CODE);
         } else {
             webView.restoreState(savedInstanceState);
         }
@@ -124,21 +124,21 @@ public class MainActivity extends Activity {
     }
 
     private void checkForUpdates(boolean force) {
-        long now = System.currentTimeMillis();
-        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        long lastCheck = prefs.getLong("last_check_at", 0L);
-        if (!force && now - lastCheck < UPDATE_CHECK_INTERVAL_MS) return;
-        prefs.edit().putLong("last_check_at", now).apply();
+        if (updateCheckInProgress || isFinishing()) return;
+        updateCheckInProgress = true;
 
         new Thread(() -> {
             HttpURLConnection connection = null;
             try {
-                connection = (HttpURLConnection) new URL(UPDATE_MANIFEST_URL).openConnection();
+                URL manifestUrl = new URL(UPDATE_MANIFEST_URL + "?check=" + System.currentTimeMillis());
+                connection = (HttpURLConnection) manifestUrl.openConnection();
                 connection.setRequestMethod("GET");
-                connection.setConnectTimeout(8000);
-                connection.setReadTimeout(8000);
+                connection.setConnectTimeout(12000);
+                connection.setReadTimeout(12000);
                 connection.setUseCaches(false);
-                connection.setRequestProperty("Cache-Control", "no-cache");
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store, must-revalidate");
+                connection.setRequestProperty("Pragma", "no-cache");
+                connection.setRequestProperty("Accept", "application/json");
                 int status = connection.getResponseCode();
                 if (status != HttpURLConnection.HTTP_OK) return;
 
@@ -174,6 +174,7 @@ public class MainActivity extends Activity {
                 android.util.Log.w("RoselorUpdate", "Update check skipped: " + error.getMessage());
             } finally {
                 if (connection != null) connection.disconnect();
+                updateCheckInProgress = false;
             }
         }).start();
     }
