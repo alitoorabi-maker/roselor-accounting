@@ -7,6 +7,7 @@ rootProject.file('version.properties').withInputStream { managementVersion.load(
 
 android {
     namespace 'ir.roselor.accounting'
+    buildFeatures { buildConfig true }
     compileSdk 36
 
     signingConfigs {
