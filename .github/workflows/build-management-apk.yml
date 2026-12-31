@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - fix/management-app-isolation
     paths:
       - 'android-management/**'
       - '.github/workflows/build-management-apk.yml'
@@ -13,33 +12,58 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: roselor-management-release
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read the single source of management version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          source android-management/version.properties
+          echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "minimum=$MIN_VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "tag=management-v$VERSION_NAME" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+
       - name: Decode persistent management signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           test -n "$KEYSTORE_BASE64" || (echo "Missing ANDROID_KEYSTORE_BASE64" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/roselor-management-release.jks"
           test -s "$RUNNER_TEMP/roselor-management-release.jks"
+
       - name: Restore original Roselor launcher logo
         run: |
+          set -euo pipefail
           mkdir -p android-management/app/src/main/res/drawable-nodpi
           base64 --decode android-management/launcher-icon.base64 > android-management/app/src/main/res/drawable-nodpi/roselor_brand_icon.png
           test -s android-management/app/src/main/res/drawable-nodpi/roselor_brand_icon.png
+
       - name: Build signed management APK
         working-directory: android-management
         env:
@@ -48,26 +72,71 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: gradle assembleRelease
+
       - name: Verify package, version and signature
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
+          set -euo pipefail
           APK="android-management/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='ir.roselor.accounting'"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "versionCode='24' versionName='1.0.24'"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK" | grep -F "package: name='ir.roselor.accounting' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: roselor-management-v1.0.24-signed-apk
-          path: android-management/app/build/outputs/apk/release/app-release.apk
-          retention-days: 30
+
       - name: Publish permanent management release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: management-v1.0.24
-          name: Roselor Management 1.0.24
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Roselor Management ${{ steps.version.outputs.name }}
           body: |
-            نسخه مدیریت رز لر با لوگوی اصلی و اتصال به دامنه اصلی roselor.ir.
-            پروژه اندروید مدیریت از پروژه سرپرست مستقل شده است.
+            نسخه مدیریت رز لر.
+            این انتشار پس از ساخت، کنترل نسخه و تأیید امضای APK انجام شده است.
           files: android-management/app/build/outputs/apk/release/app-release.apk
           overwrite_files: true
           make_latest: false
+
+      - name: Generate and publish update manifest only after APK release succeeds
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+          MIN_VERSION_CODE: ${{ steps.version.outputs.minimum }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK_URL="https://github.com/alitoorabi-maker/roselor-accounting/releases/download/$RELEASE_TAG/app-release.apk"
+          curl --fail --location --silent --show-error --output /dev/null "$APK_URL"
+          python3 - <<'PY'
+          import json, os
+          data = {
+            "app": "management",
+            "packageName": "ir.roselor.accounting",
+            "versionCode": int(os.environ["VERSION_CODE"]),
+            "versionName": os.environ["VERSION_NAME"],
+            "minVersionCode": int(os.environ["MIN_VERSION_CODE"]),
+            "mandatory": False,
+            "downloadUrl": "https://github.com/alitoorabi-maker/roselor-accounting/releases/download/" + os.environ["RELEASE_TAG"] + "/app-release.apk",
+            "releaseNotes": "بهبود بررسی خودکار نسخه و رفع اشکالات برنامه."
+          }
+          with open("management-update.json", "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+          PY
+          python3 -m json.tool management-update.json >/dev/null
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add management-update.json
+          if git diff --cached --quiet; then
+            echo "Update manifest already matches this release."
+          else
+            git commit -m "Publish management update manifest $VERSION_NAME"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload signed APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: roselor-management-v${{ steps.version.outputs.name }}-signed-apk
+          path: android-management/app/build/outputs/apk/release/app-release.apk
+          retention-days: 30
