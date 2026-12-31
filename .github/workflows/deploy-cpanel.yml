@@ -1,0 +1,46 @@
+name: Deploy Roselor to cPanel
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: roselor-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy static website
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Assemble public website
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for file in index.html driver.html customer-portal.html supervisor-portal.html supervisor-panel.html roselor-index-searchable.html manifest.webmanifest service-worker.js roselor-banner.jpg; do
+            if [ -f "$file" ]; then cp -a "$file" dist/; fi
+          done
+          for dir in assets icons; do
+            if [ -d "$dir" ]; then cp -a "$dir" dist/; fi
+          done
+          test -f dist/index.html
+          test -d dist/assets
+
+      - name: Deploy to cPanel over FTP
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftp
+          port: 21
+          local-dir: ./dist/
+          server-dir: ./
+          dangerous-clean-slate: false
+          log-level: verbose
