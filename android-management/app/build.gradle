@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
     id 'com.google.gms.google-services'
 }
+def managementVersion = new Properties()
+file('version.properties').withInputStream { managementVersion.load(it) }
+
 android {
     namespace 'ir.roselor.accounting'
     compileSdk 36
@@ -23,8 +26,8 @@ android {
         applicationId 'ir.roselor.accounting'
         minSdk 24
         targetSdk 36
-        versionCode 24
-        versionName '1.0.24'
+        versionCode managementVersion.getProperty('VERSION_CODE').toInteger()
+        versionName managementVersion.getProperty('VERSION_NAME')
     }
 
     buildTypes {
